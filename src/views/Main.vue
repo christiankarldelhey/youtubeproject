@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import SearchBar from '../components/SearchBar.vue';
 import WorldMap from '../components/WorldMap.vue';
 import NorskSidebar from '../components/NorskSidebar.vue';
@@ -13,7 +13,12 @@ import { useMobile } from '../composables/useMobile';
 
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
-const { jobPostings, rentalListings, listings } = useListings();
+const { jobPostings, rentalListings } = useListings();
+
+const visibleListings = computed(() => [
+  ...(mapStore.visibleCategories.employment ? jobPostings.value : []),
+  ...(mapStore.visibleCategories.rental ? rentalListings.value : []),
+]);
 
 watch(isMobile, (mobile) => {
   mapStore.setSidebarExpanded(!mobile);
@@ -40,13 +45,7 @@ const closeMobileDetail = () => {
     <SearchBar />
 
     <main class="relative h-screen w-full overflow-hidden">
-      <div class="pointer-events-none absolute left-4 top-5 z-9999 hidden max-w-xs rounded-2xl bg-white/90 p-4 shadow-lg ring-1 ring-black/5 backdrop-blur md:block">
-        <p class="text-xs font-bold uppercase tracking-[0.22em] text-accent">Norsk</p>
-        <h1 class="mt-1 text-lg font-bold leading-tight text-primary">Empleo y vivienda en Noruega</h1>
-        <p class="mt-1 text-xs leading-relaxed text-gray-600">Compará oportunidades laborales y alquileres en un solo mapa.</p>
-      </div>
-
-      <WorldMap :listings="listings" />
+      <WorldMap :listings="visibleListings" />
     </main>
 
     <MobileListingDetail

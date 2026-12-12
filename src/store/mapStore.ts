@@ -10,6 +10,10 @@ export const useMapStore = defineStore('map', {
     mobileDetailOpen: false,
     selectedCategory: 'employment',
     sidebarExpanded: true,
+    visibleCategories: {
+      employment: true,
+      rental: true,
+    },
     flyToTarget: null as { center: center; zoom?: zoom; bbox?: bbox } | null,
   }) as MapStoreState,
   actions: {
@@ -40,6 +44,23 @@ export const useMapStore = defineStore('map', {
       this.selectedListing = null;
       this.detailOpen = false;
       this.mobileDetailOpen = false;
+    },
+    setCategoryVisibility(category: ListingCategory, visible: boolean): void {
+      this.visibleCategories[category] = visible;
+      if (visible) return;
+
+      if (this.selectedListing?.category === category) {
+        this.clearSelectedListing();
+      }
+
+      const otherCategory: ListingCategory = category === 'employment' ? 'rental' : 'employment';
+      if (this.selectedCategory === category && this.visibleCategories[otherCategory]) {
+        this.selectedCategory = otherCategory;
+        this.detailOpen = false;
+      }
+    },
+    toggleCategoryVisibility(category: ListingCategory): void {
+      this.setCategoryVisibility(category, !this.visibleCategories[category]);
     },
     setZoom(newZoom: zoom): void {
       this.zoom = newZoom;

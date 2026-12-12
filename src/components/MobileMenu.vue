@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Briefcase, Home } from 'lucide-vue-next';
+import { Briefcase, Home, XIcon } from 'lucide-vue-next';
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import ListingList from './ListingList.vue';
@@ -52,6 +52,9 @@ const openDetail = (listing: NorskListing) => {
                 <Home class="mr-1 h-4 w-4" /> Alquileres
               </Button>
             </div>
+            <button type="button" title="Cerrar panel" class="cursor-pointer p-1" @click="emit('update:open')">
+              <XIcon class="h-5 w-5" />
+            </button>
           </div>
         </SheetHeader>
 

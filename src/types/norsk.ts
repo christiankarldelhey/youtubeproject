@@ -85,5 +85,6 @@ export type MapStoreState = {
   mobileDetailOpen: boolean;
   selectedCategory: ListingCategory;
   sidebarExpanded: boolean;
+  visibleCategories: Record<ListingCategory, boolean>;
   flyToTarget: { center: center; zoom?: zoom; bbox?: bbox } | null;
 };

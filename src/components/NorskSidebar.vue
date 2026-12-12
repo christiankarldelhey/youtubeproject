@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Briefcase, Home, XIcon } from 'lucide-vue-next';
+import { Briefcase, Home, List, XIcon } from 'lucide-vue-next';
 import {
   Sidebar,
   SidebarContent,
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import ListingDetail from './ListingDetail.vue';
 import ListingList from './ListingList.vue';
 import { useMapStore } from '../store/mapStore';
-import type { JobPosting, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingCategory, NorskListing, RentalListing } from '@/types/norsk';
 
 const props = defineProps<{
   jobPostings: JobPosting[];
@@ -29,7 +29,25 @@ const activeListings = computed<NorskListing[]>(() => {
   return mapStore.selectedCategory === 'employment' ? props.jobPostings : props.rentalListings;
 });
 
-const categoryTitle = computed(() => mapStore.selectedCategory === 'employment' ? 'Empleo' : 'Alquileres');
+const categoryControlClass = (category: ListingCategory) => {
+  if (!mapStore.visibleCategories[category]) return 'text-primary/40 opacity-60';
+  return category === 'employment'
+    ? '!bg-blue-600 !text-white hover:!bg-blue-700'
+    : '!bg-emerald-600 !text-white hover:!bg-emerald-700';
+};
+
+const categoryControlTitle = (category: ListingCategory) => {
+  const label = category === 'employment' ? 'empleos' : 'alquileres';
+  return mapStore.visibleCategories[category] ? `Ocultar ${label} del mapa` : `Mostrar ${label} en el mapa`;
+};
+
+const tabClass = (category: ListingCategory) => {
+  const active = mapStore.selectedCategory === category;
+  if (!active) return 'bg-gray-100 text-primary hover:bg-gray-200';
+  return category === 'employment'
+    ? 'bg-blue-600 text-white hover:bg-blue-600'
+    : 'bg-emerald-600 text-white hover:bg-emerald-600';
+};
 
 const openDetail = (listing: NorskListing) => {
   mapStore.selectListing(listing, true);
@@ -47,10 +65,25 @@ const openDetail = (listing: NorskListing) => {
                 <SidebarMenuButton as-child>
                   <Button
                     type="button"
-                    title="Empleo"
+                    :title="mapStore.sidebarExpanded ? 'Cerrar panel de listas' : 'Abrir panel de listas'"
+                    :aria-pressed="mapStore.sidebarExpanded"
                     class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-background p-2 text-primary transition-colors hover:bg-secondary"
-                    :class="{ '!bg-blue-600 !text-white hover:!bg-blue-600': mapStore.selectedCategory === 'employment' && mapStore.sidebarExpanded }"
-                    @click="mapStore.setCategory('employment', true)">
+                    :class="{ '!bg-slate-700 !text-white hover:!bg-slate-800': mapStore.sidebarExpanded }"
+                    @click="mapStore.setSidebarExpanded(!mapStore.sidebarExpanded)">
+                    <List class="h-5 w-5" />
+                  </Button>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton as-child>
+                  <Button
+                    type="button"
+                    :title="categoryControlTitle('employment')"
+                    :aria-pressed="mapStore.visibleCategories.employment"
+                    class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-background p-2 text-primary transition-colors hover:bg-secondary"
+                    :class="categoryControlClass('employment')"
+                    @click="mapStore.toggleCategoryVisibility('employment')">
                     <Briefcase class="h-5 w-5" />
                   </Button>
                 </SidebarMenuButton>
@@ -60,10 +93,11 @@ const openDetail = (listing: NorskListing) => {
                 <SidebarMenuButton as-child>
                   <Button
                     type="button"
-                    title="Alquileres"
+                    :title="categoryControlTitle('rental')"
+                    :aria-pressed="mapStore.visibleCategories.rental"
                     class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-background p-2 text-primary transition-colors hover:bg-secondary"
-                    :class="{ '!bg-emerald-600 !text-white hover:!bg-emerald-600': mapStore.selectedCategory === 'rental' && mapStore.sidebarExpanded }"
-                    @click="mapStore.setCategory('rental', true)">
+                    :class="categoryControlClass('rental')"
+                    @click="mapStore.toggleCategoryVisibility('rental')">
                     <Home class="h-5 w-5" />
                   </Button>
                 </SidebarMenuButton>
@@ -73,14 +107,27 @@ const openDetail = (listing: NorskListing) => {
         </SidebarGroup>
 
         <div v-if="state === 'expanded'" class="h-screen flex-1 overflow-y-auto bg-background">
-          <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-between border-b bg-background p-4 text-primary shadow-sm">
-            <span class="flex flex-row items-center gap-2 font-semibold text-primary">
-              <Briefcase v-if="mapStore.selectedCategory === 'employment'" class="h-4 w-4 text-blue-700" />
-              <Home v-else class="h-4 w-4 text-emerald-700" />
-              {{ categoryTitle }}
+          <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-between gap-3 border-b bg-background p-4 text-primary shadow-sm">
+            <div class="flex min-w-0 flex-row items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                class="rounded-full"
+                :class="tabClass('employment')"
+                @click="mapStore.setCategory('employment', true)">
+                <Briefcase class="mr-1 h-4 w-4" /> Empleo
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                class="rounded-full"
+                :class="tabClass('rental')"
+                @click="mapStore.setCategory('rental', true)">
+                <Home class="mr-1 h-4 w-4" /> Alquileres
+              </Button>
               <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{{ activeListings.length }}</span>
-            </span>
-            <button type="button" class="cursor-pointer" @click="mapStore.setSidebarExpanded(false)">
+            </div>
+            <button type="button" title="Cerrar panel" class="cursor-pointer" @click="mapStore.setSidebarExpanded(false)">
               <XIcon class="h-5 w-5" />
             </button>
           </div>
