@@ -45,7 +45,7 @@ const categoryControlTitle = (category: ListingCategory) => {
       type="button"
       :title="mapStore.sidebarExpanded ? 'Cerrar panel de listas' : 'Abrir panel de listas'"
       :aria-pressed="mapStore.sidebarExpanded"
-      class="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 p-2 text-primary transition-colors hover:bg-slate-200"
+      class="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 p-2 text-primary ring-1 ring-slate-200 transition-colors hover:bg-slate-200"
       :class="{ '!bg-slate-700 !text-white hover:!bg-slate-800': mapStore.sidebarExpanded }"
       @click="mapStore.setSidebarExpanded(!mapStore.sidebarExpanded)">
       <List class="h-5 w-5" />

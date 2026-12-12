@@ -50,6 +50,29 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
   }) as unknown as L.Icon<L.IconOptions>;
 };
 
+const createClusterIcon = (cluster: any): L.DivIcon => {
+  const childMarkers = cluster.getAllChildMarkers() as L.Marker[];
+  const total = cluster.getChildCount();
+  const employmentCount = childMarkers.filter((marker) => (marker as any).norskCategory === 'employment').length;
+  const rentalCount = total - employmentCount;
+  const employmentDegrees = Math.round((employmentCount / total) * 360);
+  const background = employmentCount && rentalCount
+    ? `conic-gradient(${markerIcons.employment.color} 0deg ${employmentDegrees}deg, ${markerIcons.rental.color} ${employmentDegrees}deg 360deg)`
+    : employmentCount
+      ? markerIcons.employment.color
+      : markerIcons.rental.color;
+  const size = total < 10 ? 38 : total < 100 ? 44 : total < 1000 ? 50 : 56;
+  const innerSize = size - 13;
+  const fontSize = total >= 1000 ? 12 : 13;
+
+  return L.divIcon({
+    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${background};border:3px solid rgba(255,255,255,.95);box-shadow:0 8px 22px rgba(15,23,42,.25);display:flex;align-items:center;justify-content:center;"><div style="width:${innerSize}px;height:${innerSize}px;border-radius:9999px;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;color:#1e293b;font-size:${fontSize}px;font-weight:800;line-height:1;">${total}</div></div>`,
+    className: 'marker-cluster norsk-cluster-icon',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+};
+
 let clusterLayer: any = null;
 const markersById = new Map<string, L.Marker>();
 const markerCacheById = new Map<string, L.Marker>();
@@ -102,6 +125,7 @@ const renderListings = () => {
       chunkInterval: 80,
       chunkDelay: 15,
       maxClusterRadius: 55,
+      iconCreateFunction: createClusterIcon,
     });
     clusterLayer.addTo(map);
   }
@@ -114,6 +138,7 @@ const renderListings = () => {
     let marker = markerCacheById.get(listing.id);
     if (!marker) {
       marker = L.marker(getListingPosition(listing), { icon: getMarkerIcon(listing) });
+      (marker as any).norskCategory = listing.category;
       marker.on('click', () => selectMarker(listing));
       if (!isMobile.value) {
         marker.bindPopup(() => createPopupContent(listing), { className: 'norsk-popup' });
