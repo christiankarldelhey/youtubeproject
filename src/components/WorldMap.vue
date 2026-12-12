@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue
 import Spinner from './Spinner.vue';
 import type { NorskListing } from '@/types/norsk';
 import { useMap } from '../composables/useMap';
+import { useListings } from '../composables/useListings';
 import { useMobile } from '../composables/useMobile';
 import { useMapStore } from '../store/mapStore';
 import { getListingPlace, getListingPosition, getRentalPriceLabel } from '@/utils/listings';
@@ -17,9 +18,10 @@ const props = defineProps<{
 const { isMobile } = useMobile();
 const mapStore = useMapStore();
 const { initializeLeaflet, mapsList } = useMap();
+const { listingsLoading } = useListings();
 const mapRef = useTemplateRef<any>('mapRef');
 const mapReady = computed(() => mapStore.center.length === 2);
-const isReady = computed(() => mapReady.value && props.listings.length > 0);
+const isReady = computed(() => mapReady.value);
 
 const markerIcons = {
   employment: {
@@ -50,6 +52,7 @@ const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOp
 
 let clusterLayer: any = null;
 const markersById = new Map<string, L.Marker>();
+const markerCacheById = new Map<string, L.Marker>();
 
 const escapeHtml = (value: string): string => {
   const entities: Record<string, string> = {
@@ -91,29 +94,38 @@ const createPopupContent = (listing: NorskListing): HTMLElement => {
 
 const renderListings = () => {
   const map = mapRef.value?.leafletObject;
-  if (!map || clusterLayer || props.listings.length === 0) return;
+  if (!map) return;
 
-  clusterLayer = (L as any).markerClusterGroup({
-    chunkedLoading: true,
-    chunkInterval: 80,
-    chunkDelay: 15,
-    maxClusterRadius: 55,
-  });
+  if (!clusterLayer) {
+    clusterLayer = (L as any).markerClusterGroup({
+      chunkedLoading: true,
+      chunkInterval: 80,
+      chunkDelay: 15,
+      maxClusterRadius: 55,
+    });
+    clusterLayer.addTo(map);
+  }
+
+  clusterLayer.clearLayers();
+  markersById.clear();
+  if (!props.listings.length) return;
 
   const markers = props.listings.map((listing) => {
-    const marker = L.marker(getListingPosition(listing), {
-      icon: getMarkerIcon(listing, mapStore.selectedListing?.id === listing.id),
-    });
-    marker.on('click', () => selectMarker(listing));
-    if (!isMobile.value) {
-      marker.bindPopup(() => createPopupContent(listing), { className: 'norsk-popup' });
+    let marker = markerCacheById.get(listing.id);
+    if (!marker) {
+      marker = L.marker(getListingPosition(listing), { icon: getMarkerIcon(listing) });
+      marker.on('click', () => selectMarker(listing));
+      if (!isMobile.value) {
+        marker.bindPopup(() => createPopupContent(listing), { className: 'norsk-popup' });
+      }
+      markerCacheById.set(listing.id, marker);
     }
+    marker.setIcon(getMarkerIcon(listing, mapStore.selectedListing?.id === listing.id));
     markersById.set(listing.id, marker);
     return marker;
   });
 
   clusterLayer.addLayers(markers);
-  clusterLayer.addTo(map);
 };
 
 const moveMapCenter = () => {
@@ -148,6 +160,12 @@ const selectMarker = (listing: NorskListing) => {
   }
   mapStore.selectListing(listing, false);
 };
+
+watch(
+  () => props.listings,
+  () => renderListings(),
+  { flush: 'post' }
+);
 
 watch(
   () => mapStore.selectedListing,
@@ -206,6 +224,7 @@ onBeforeUnmount(() => {
   if (map && clusterLayer) map.removeLayer(clusterLayer);
   clusterLayer = null;
   markersById.clear();
+  markerCacheById.clear();
 });
 </script>
 
@@ -226,7 +245,14 @@ onBeforeUnmount(() => {
 
   </l-map>
 
-  <div v-else class="flex h-full w-full items-center justify-center bg-background">
+  <div v-if="listingsLoading" class="pointer-events-none absolute inset-0 z-100000 flex items-center justify-center bg-white/35 backdrop-blur-[1px]">
+    <div class="flex flex-col items-center rounded-2xl bg-white/95 px-6 py-5 shadow-lg ring-1 ring-black/5">
+      <p class="text-base font-medium text-primary">Cargando datos de Noruega…</p>
+      <Spinner class="mt-2" />
+    </div>
+  </div>
+
+  <div v-if="!isReady" class="flex h-full w-full items-center justify-center bg-background">
     <div class="flex flex-col items-center">
       <p class="text-base text-primary">{{ $t('loading_map') }}</p>
       <Spinner class="mt-2" />

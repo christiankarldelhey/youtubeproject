@@ -1,6 +1,81 @@
-import type { JobPosting, ListingCategory, NorskListing, RentalListing } from '@/types/norsk';
+import type { JobPosting, ListingCategory, ListingTranslations, NorskListing, RentalListing } from '@/types/norsk';
 
 const validSources = new Set(['eures', 'finn', 'airbnb', 'other']);
+
+export const JOB_CATEGORY_LABELS: Record<string, string> = {
+  limpieza: 'Limpieza',
+  cocina_cafeteria: 'Cocina / cafetería',
+  camarero_bar: 'Camarero / bar',
+  hotel_alojamiento: 'Hotel / alojamiento',
+  turismo_ocio: 'Turismo / ocio',
+  comercio_ventas: 'Comercio / ventas',
+  atencion_cliente: 'Atención al cliente',
+  almacen_logistica: 'Almacén / logística',
+  construccion: 'Construcción',
+  industria_produccion: 'Industria / producción',
+  transporte_conduccion: 'Transporte / conducción',
+  salud_cuidados: 'Salud / cuidados',
+  educacion_infancia: 'Educación / infancia',
+  oficina_administracion: 'Oficina / administración',
+  tecnologia: 'Tecnología',
+  belleza_bienestar: 'Belleza / bienestar',
+  seguridad: 'Seguridad',
+  mecanica_mantenimiento: 'Mecánica / mantenimiento',
+  agricultura_pesca: 'Agricultura / pesca',
+  gestion_liderazgo: 'Gestión / liderazgo',
+  medios_creativos: 'Medios / creativo',
+  otro: 'Otro',
+};
+
+export const getJobCategoryLabel = (category: string): string => {
+  return JOB_CATEGORY_LABELS[category] || category.replace(/_/g, ' ');
+};
+
+const hashText = (value: string, seed = 0): string => {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0, ch; i < value.length; i++) {
+    ch = value.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+};
+
+export const hashListingContent = (title: string, description: string, occupation = ''): string => {
+  return hashText(`${title || ''}\n---\n${occupation}\n---\n${description || ''}`);
+};
+
+export const applyListingTranslations = <T extends NorskListing>(listings: T[], translations: ListingTranslations): T[] => {
+  return listings.map((listing) => {
+    const translation = translations[listing.id];
+    if (!translation) return listing;
+    const occupation = listing.category === 'employment' ? listing.occupation || '' : '';
+    if (translation.sourceHash !== hashListingContent(listing.title, listing.description, occupation)) return listing;
+
+    const translated = {
+      ...listing,
+      originalTitle: listing.title,
+      originalDescription: listing.description,
+      originalLanguage: translation.language,
+      title: translation.title,
+      description: translation.description,
+    } as T;
+
+    if (translated.category === 'employment') {
+      if (translation.occupation) {
+        translated.originalOccupation = translated.occupation;
+        translated.occupation = translation.occupation;
+      }
+      translated.jobCategories = translation.jobCategories?.length ? translation.jobCategories : ['otro'];
+    }
+    return translated;
+  });
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null;

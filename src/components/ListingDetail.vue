@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { ArrowLeft, Briefcase, ExternalLink, Home, MapPin } from 'lucide-vue-next';
+import { computed, shallowRef, watch } from 'vue';
+import { ArrowLeft, Briefcase, ExternalLink, Home, Languages, MapPin } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -9,6 +9,7 @@ import {
   formatDate,
   formatEmploymentTerm,
   formatNok,
+  getJobCategoryLabel,
   getListingPlace,
   getRentalPriceLabel,
   getSourceLabel,
@@ -25,6 +26,39 @@ const emit = defineEmits<{
 const job = computed(() => props.listing.category === 'employment' ? props.listing : null);
 const rental = computed(() => props.listing.category === 'rental' ? props.listing : null);
 const heroImage = computed(() => props.listing.imageUrl || rental.value?.images?.[0]);
+const showOriginal = shallowRef(false);
+
+watch(() => props.listing.id, () => {
+  showOriginal.value = false;
+});
+
+const hasTranslation = computed(() => Boolean(
+  props.listing.originalTitle &&
+  props.listing.originalDescription &&
+  props.listing.originalLanguage !== 'es'
+));
+const displayTitle = computed(() => showOriginal.value && props.listing.originalTitle ? props.listing.originalTitle : props.listing.title);
+const displayDescription = computed(() => showOriginal.value && props.listing.originalDescription ? props.listing.originalDescription : props.listing.description);
+const displayOccupation = computed(() => {
+  if (!job.value) return '';
+  return showOriginal.value && job.value.originalOccupation ? job.value.originalOccupation : job.value.occupation;
+});
+const originalLanguageLabel = computed(() => {
+  const labels: Record<string, string> = {
+    no: 'noruego',
+    nn: 'noruego',
+    nb: 'noruego',
+    en: 'inglés',
+    es: 'español',
+    sv: 'sueco',
+    da: 'danés',
+    se: 'sami',
+  };
+  return labels[props.listing.originalLanguage || ''] || 'original';
+});
+const translationToggleLabel = computed(() => {
+  return showOriginal.value ? 'Ver en español' : `Ver en ${originalLanguageLabel.value}`;
+});
 
 const categoryLabel = computed(() => props.listing.category === 'employment' ? 'Empleo' : 'Alquiler');
 const locationLabel = computed(() => {
@@ -63,8 +97,15 @@ const salaryLabel = computed(() => {
               {{ categoryLabel }}
             </Badge>
             <Badge variant="outline" class="text-gray-600">{{ getSourceLabel(listing.source) }}</Badge>
+            <button
+              v-if="hasTranslation"
+              type="button"
+              class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-200"
+              @click="showOriginal = !showOriginal">
+              <Languages class="h-3 w-3" /> {{ translationToggleLabel }}
+            </button>
           </div>
-          <h2 class="text-lg font-bold leading-tight">{{ listing.title }}</h2>
+          <h2 class="text-lg font-bold leading-tight">{{ displayTitle }}</h2>
           <p class="mt-1 flex items-center gap-1 text-xs text-gray-500">
             <MapPin class="h-3.5 w-3.5" /> {{ locationLabel }}
           </p>
@@ -73,13 +114,13 @@ const salaryLabel = computed(() => {
     </div>
 
     <div v-if="heroImage" class="p-4 pb-0">
-      <img :src="heroImage" :alt="listing.title" class="h-48 w-full rounded-2xl object-cover" />
+      <img :src="heroImage" :alt="displayTitle" class="h-48 w-full rounded-2xl object-cover" />
     </div>
 
     <div class="space-y-5 p-4">
       <section>
         <h3 class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Descripción</h3>
-        <p class="text-sm leading-relaxed text-gray-700">{{ listing.description }}</p>
+        <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">{{ displayDescription }}</p>
       </section>
 
       <Separator />
@@ -91,7 +132,7 @@ const salaryLabel = computed(() => {
         </div>
         <div>
           <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Ocupación</h3>
-          <p class="mt-1 text-sm font-medium">{{ job.occupation || 'No informada' }}</p>
+          <p class="mt-1 text-sm font-medium">{{ displayOccupation || 'No informada' }}</p>
         </div>
         <div>
           <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Jornada</h3>
@@ -104,6 +145,14 @@ const salaryLabel = computed(() => {
         <div class="col-span-2">
           <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Salario</h3>
           <p class="mt-1 text-sm font-semibold text-blue-700">{{ salaryLabel }}</p>
+        </div>
+        <div v-if="job.jobCategories?.length" class="col-span-2">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Tipo de trabajo</h3>
+          <div class="mt-1 flex flex-wrap gap-1.5">
+            <Badge v-for="category in job.jobCategories" :key="category" class="bg-blue-50 text-blue-700 hover:bg-blue-50">
+              {{ getJobCategoryLabel(category) }}
+            </Badge>
+          </div>
         </div>
       </section>
 

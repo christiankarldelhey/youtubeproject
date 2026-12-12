@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Briefcase, ChevronDownIcon, ChevronUpIcon, Home, MapPin } from 'lucide-vue-next';
 import type { ListingCategory, NorskListing } from '@/types/norsk';
+import ListingFilters from './ListingFilters.vue';
 import {
   getEmploymentSummary,
   getRentalPriceLabel,
@@ -26,8 +27,8 @@ const visibleCountStep = 50;
 const groupedListings = computed(() => groupListingsByPlace(props.listings, props.category));
 
 const emptyLabel = computed(() => props.category === 'employment'
-  ? 'No hay empleos cargados todavía.'
-  : 'No hay alquileres cargados todavía.');
+  ? 'No hay empleos que coincidan con los filtros seleccionados.'
+  : 'No hay alquileres que coincidan con el precio máximo seleccionado.');
 
 const isCollapsed = (place: string, index: number): boolean => {
   return collapsedPlaces.value[place] ?? index >= 3;
@@ -61,12 +62,15 @@ const getListingImage = (listing: NorskListing): string | undefined => {
 </script>
 
 <template>
-  <div v-if="props.listings.length === 0" class="p-4 text-sm text-primary">
-    {{ emptyLabel }}
-  </div>
+  <div>
+    <ListingFilters :category="category" />
 
-  <div v-else>
-    <div v-for="(group, groupIndex) in groupedListings" :key="group.place">
+    <div v-if="props.listings.length === 0" class="p-4 text-sm text-primary">
+      {{ emptyLabel }}
+    </div>
+
+    <div v-else>
+      <div v-for="(group, groupIndex) in groupedListings" :key="group.place">
       <button
         type="button"
         class="flex w-full cursor-pointer items-center justify-between border-b bg-white px-4 py-3 text-left text-primary"
@@ -124,6 +128,7 @@ const getListingImage = (listing: NorskListing): string | undefined => {
           Mostrar más en {{ group.place }} ({{ group.listings.length - getVisibleCount(group.place) }} restantes)
         </button>
       </div>
+    </div>
     </div>
   </div>
 </template>

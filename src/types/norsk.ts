@@ -24,19 +24,38 @@ interface BaseListing {
   sourceUrl: string;
   publishedAt?: string;
   imageUrl?: string;
+  originalTitle?: string;
+  originalDescription?: string;
+  originalLanguage?: string;
 }
 
 export interface JobPosting extends BaseListing {
   category: 'employment';
   employer: string;
   occupation?: string;
+  originalOccupation?: string;
   employmentType?: string;
   contractType?: string;
   salaryMinNokMonthly?: number;
   salaryMaxNokMonthly?: number;
   salaryText?: string;
   expiresAt?: string;
+  jobCategories?: string[];
+  industryLabels?: string[];
+  keywords?: string[];
+  numberOfPositions?: number;
 }
+
+export interface ListingTranslation {
+  sourceHash: string;
+  language: string;
+  title: string;
+  occupation?: string;
+  description: string;
+  jobCategories?: string[];
+}
+
+export type ListingTranslations = Record<string, ListingTranslation>;
 
 export interface RentalListing extends BaseListing {
   category: 'rental';

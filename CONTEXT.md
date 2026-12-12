@@ -24,6 +24,18 @@ _Avoid_: rental, accommodation, property, housing ad
 The original publication channel of a Listing: EURES, FINN.no, Airbnb, or another channel.
 _Avoid_: provider, API, feed
 
+**Job Category**:
+The role-based classification of a Job Posting, such as cleaning, kitchen work, waiting tables, sales, logistics, care work, or construction. It describes the work the person would perform and is distinct from the employer's industry and from the top-level Listing Category.
+_Avoid_: job type, occupation filter, sector
+
+**Original Listing Text**:
+The title, occupation, and description of a Listing in the language in which the source published it.
+_Avoid_: source copy, raw text
+
+**Spanish Listing Text**:
+The Spanish presentation of a Listing's title, occupation, and description used by default for Spanish-speaking users. It is a presentation of the same Listing, not a separate Listing, and does not replace the Original Listing Text.
+_Avoid_: translated copy, localized listing
+
 **Location**:
 The normalized geographic identity of a Listing, including coordinates and, when known, city, municipality, region, and location precision.
 _Avoid_: place, address, map point
