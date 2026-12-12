@@ -19,6 +19,9 @@ const emit = defineEmits<{
 }>();
 
 const collapsedPlaces = ref<Record<string, boolean>>({});
+const visibleCounts = ref<Record<string, number>>({});
+const initialVisibleCount = 25;
+const visibleCountStep = 50;
 
 const groupedListings = computed(() => groupListingsByPlace(props.listings, props.category));
 
@@ -26,8 +29,20 @@ const emptyLabel = computed(() => props.category === 'employment'
   ? 'No hay empleos cargados todavía.'
   : 'No hay alquileres cargados todavía.');
 
-const toggleCollapse = (place: string) => {
-  collapsedPlaces.value[place] = !collapsedPlaces.value[place];
+const isCollapsed = (place: string, index: number): boolean => {
+  return collapsedPlaces.value[place] ?? index >= 3;
+};
+
+const toggleCollapse = (place: string, index: number) => {
+  collapsedPlaces.value[place] = !isCollapsed(place, index);
+};
+
+const getVisibleCount = (place: string): number => {
+  return visibleCounts.value[place] ?? initialVisibleCount;
+};
+
+const showMore = (place: string) => {
+  visibleCounts.value[place] = getVisibleCount(place) + visibleCountStep;
 };
 
 const getPrimaryMeta = (listing: NorskListing): string => {
@@ -51,22 +66,22 @@ const getListingImage = (listing: NorskListing): string | undefined => {
   </div>
 
   <div v-else>
-    <div v-for="group in groupedListings" :key="group.place">
+    <div v-for="(group, groupIndex) in groupedListings" :key="group.place">
       <button
         type="button"
         class="flex w-full cursor-pointer items-center justify-between border-b bg-white px-4 py-3 text-left text-primary"
-        @click="toggleCollapse(group.place)">
+        @click="toggleCollapse(group.place, groupIndex)">
         <span class="flex items-center gap-2">
           <MapPin class="h-4 w-4 text-gray-500" />
           <span class="text-sm font-medium text-gray-600">{{ group.place.toUpperCase() }} ({{ group.listings.length }})</span>
         </span>
-        <ChevronDownIcon v-if="collapsedPlaces[group.place]" class="h-4 w-4 text-gray-500" />
+        <ChevronDownIcon v-if="isCollapsed(group.place, groupIndex)" class="h-4 w-4 text-gray-500" />
         <ChevronUpIcon v-else class="h-4 w-4 text-gray-500" />
       </button>
 
-      <div v-show="!collapsedPlaces[group.place]">
+      <div v-if="!isCollapsed(group.place, groupIndex)">
         <button
-          v-for="listing in group.listings"
+          v-for="listing in group.listings.slice(0, getVisibleCount(group.place))"
           :key="listing.id"
           type="button"
           class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
@@ -76,6 +91,7 @@ const getListingImage = (listing: NorskListing): string | undefined => {
               v-if="getListingImage(listing)"
               :src="getListingImage(listing)"
               :alt="listing.title"
+              loading="lazy"
               class="h-full w-full object-cover" />
             <div
               v-else
@@ -98,6 +114,14 @@ const getListingImage = (listing: NorskListing): string | undefined => {
             </p>
             <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">{{ listing.description }}</p>
           </div>
+        </button>
+
+        <button
+          v-if="group.listings.length > getVisibleCount(group.place)"
+          type="button"
+          class="w-full cursor-pointer border-b bg-white px-4 py-3 text-center text-sm font-semibold text-accent transition-colors hover:bg-secondary"
+          @click="showMore(group.place)">
+          Mostrar más en {{ group.place }} ({{ group.listings.length - getVisibleCount(group.place) }} restantes)
         </button>
       </div>
     </div>

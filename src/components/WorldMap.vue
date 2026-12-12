@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import L from 'leaflet';
-import { LMap, LTileLayer, LMarker, LPopup } from '@vue-leaflet/vue-leaflet';
+import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet';
 import 'leaflet.markercluster';
-import { LMarkerClusterGroup } from 'vue-leaflet-markercluster';
-import { computed, onMounted, useTemplateRef, watch } from 'vue';
-import { Briefcase, Home, MapPin } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import Spinner from './Spinner.vue';
 import type { NorskListing } from '@/types/norsk';
 import { useMap } from '../composables/useMap';
@@ -36,8 +34,7 @@ const markerIcons = {
   },
 };
 
-const getMarkerIcon = (listing: NorskListing): L.Icon<L.IconOptions> => {
-  const selected = mapStore.selectedListing?.id === listing.id;
+const getMarkerIcon = (listing: NorskListing, selected = false): L.Icon<L.IconOptions> => {
   const config = markerIcons[listing.category];
   const size = selected ? 38 : 32;
   const color = selected ? config.selectedColor : config.color;
@@ -49,6 +46,74 @@ const getMarkerIcon = (listing: NorskListing): L.Icon<L.IconOptions> => {
     iconAnchor: [size / 2, size],
     popupAnchor: [0, -size],
   }) as unknown as L.Icon<L.IconOptions>;
+};
+
+let clusterLayer: any = null;
+const markersById = new Map<string, L.Marker>();
+
+const escapeHtml = (value: string): string => {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    "'": '&#39;',
+    '"': '&quot;',
+  };
+  return value.replace(/[&<>'"]/g, (character) => entities[character] || character);
+};
+
+const createPopupContent = (listing: NorskListing): HTMLElement => {
+  const config = markerIcons[listing.category];
+  const meta = listing.category === 'rental' ? getRentalPriceLabel(listing) : listing.employer;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'block w-64 cursor-pointer rounded-lg text-left';
+  button.innerHTML = `
+    <span class="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary">
+      <span>${escapeHtml(getListingPlace(listing))}</span>
+    </span>
+    <span class="mb-2 flex items-start gap-2">
+      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${listing.category === 'employment' ? 'bg-blue-600' : 'bg-emerald-600'}">
+        ${config.svg}
+      </span>
+      <span class="min-w-0">
+        <span class="line-clamp-2 text-sm font-semibold leading-snug text-primary">${escapeHtml(listing.title)}</span>
+        <span class="mt-1 block text-xs font-medium ${listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'}">${escapeHtml(meta)}</span>
+      </span>
+    </span>
+    <span class="mt-2 block text-xs font-semibold text-accent">Ver detalle →</span>`;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openListingDetails(listing);
+  });
+  return button;
+};
+
+const renderListings = () => {
+  const map = mapRef.value?.leafletObject;
+  if (!map || clusterLayer || props.listings.length === 0) return;
+
+  clusterLayer = (L as any).markerClusterGroup({
+    chunkedLoading: true,
+    chunkInterval: 80,
+    chunkDelay: 15,
+    maxClusterRadius: 55,
+  });
+
+  const markers = props.listings.map((listing) => {
+    const marker = L.marker(getListingPosition(listing), {
+      icon: getMarkerIcon(listing, mapStore.selectedListing?.id === listing.id),
+    });
+    marker.on('click', () => selectMarker(listing));
+    if (!isMobile.value) {
+      marker.bindPopup(() => createPopupContent(listing), { className: 'norsk-popup' });
+    }
+    markersById.set(listing.id, marker);
+    return marker;
+  });
+
+  clusterLayer.addLayers(markers);
+  clusterLayer.addTo(map);
 };
 
 const moveMapCenter = () => {
@@ -67,6 +132,7 @@ const onMapReady = () => {
   } else {
     map.removeControl(map.zoomControl);
   }
+  renderListings();
 };
 
 const openListingDetails = (listing: NorskListing) => {
@@ -82,6 +148,20 @@ const selectMarker = (listing: NorskListing) => {
   }
   mapStore.selectListing(listing, false);
 };
+
+watch(
+  () => mapStore.selectedListing,
+  (selected, previous) => {
+    if (previous) {
+      const previousMarker = markersById.get(previous.id);
+      previousMarker?.setIcon(getMarkerIcon(previous, false));
+    }
+    if (selected) {
+      const selectedMarker = markersById.get(selected.id);
+      selectedMarker?.setIcon(getMarkerIcon(selected, true));
+    }
+  }
+);
 
 watch(
   () => mapStore.flyToTarget,
@@ -120,6 +200,13 @@ watch(
 onMounted(() => {
   initializeLeaflet();
 });
+
+onBeforeUnmount(() => {
+  const map = mapRef.value?.leafletObject;
+  if (map && clusterLayer) map.removeLayer(clusterLayer);
+  clusterLayer = null;
+  markersById.clear();
+});
 </script>
 
 <template>
@@ -137,43 +224,6 @@ onMounted(() => {
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
     />
 
-    <l-marker-cluster-group :key="`${props.listings.length}-${mapStore.selectedListing?.id ?? 'none'}`">
-      <l-marker
-        v-for="marker in props.listings"
-        :key="marker.id"
-        :lat-lng="getListingPosition(marker)"
-        :icon="getMarkerIcon(marker)"
-        @click="selectMarker(marker)">
-        <l-popup v-if="!isMobile" class="norsk-popup">
-          <button
-            type="button"
-            class="block w-64 cursor-pointer rounded-lg text-left"
-            @click.stop="openListingDetails(marker)">
-            <span class="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary">
-              <MapPin class="h-3.5 w-3.5" /> {{ getListingPlace(marker) }}
-            </span>
-            <span class="mb-2 flex items-start gap-2">
-              <span
-                class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
-                :class="marker.category === 'employment' ? 'bg-blue-600' : 'bg-emerald-600'">
-                <Briefcase v-if="marker.category === 'employment'" class="h-4 w-4" />
-                <Home v-else class="h-4 w-4" />
-              </span>
-              <span class="min-w-0">
-                <span class="line-clamp-2 text-sm font-semibold leading-snug text-primary">{{ marker.title }}</span>
-                <span v-if="marker.category === 'rental'" class="mt-1 block text-xs font-medium text-emerald-700">
-                  {{ getRentalPriceLabel(marker) }}
-                </span>
-                <span v-else class="mt-1 block text-xs font-medium text-blue-700">
-                  {{ marker.employer }}
-                </span>
-              </span>
-            </span>
-            <span class="mt-2 block text-xs font-semibold text-accent">Ver detalle →</span>
-          </button>
-        </l-popup>
-      </l-marker>
-    </l-marker-cluster-group>
   </l-map>
 
   <div v-else class="flex h-full w-full items-center justify-center bg-background">
