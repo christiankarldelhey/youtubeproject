@@ -10,8 +10,9 @@
     "scrape:norsk": "node scripts/scrape-norsk.mjs",
     "import:finn-jobs": "node scripts/import-finn-job-filter.mjs",
     "translate:listings": "node scripts/translate-listings.mjs",
+    "clean:expired-listings": "node scripts/clean-expired-listings.mjs",
     "validate:listings": "node scripts/validate-data.mjs",
-    "update:listings": "npm run scrape:norsk && npm run import:finn-jobs && npm run translate:listings && npm run validate:listings"
+    "update:listings": "node scripts/update-listings.mjs"
   },
   "dependencies": {
     "@tanstack/vue-table": "^8.21.2",

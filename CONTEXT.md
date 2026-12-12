@@ -28,6 +28,10 @@ _Avoid_: provider, API, feed
 The role-based classification of a Job Posting, such as cleaning, kitchen work, waiting tables, sales, logistics, care work, or construction. It describes the work the person would perform and is distinct from the employer's industry and from the top-level Listing Category.
 _Avoid_: job type, occupation filter, sector
 
+**EURES-Linked FINN Job Posting**:
+A Job Posting whose usable full text comes from FINN.no because EURES publishes only a short notice pointing to that FINN advertisement. Its Listing Source is FINN.no, but it retains the EURES reference as provenance so refresh jobs are not mistaken for independent FINN filter results or duplicates.
+_Avoid_: cross-posted job, duplicate source, mixed listing
+
 **Original Listing Text**:
 The title, occupation, and description of a Listing in the language in which the source published it.
 _Avoid_: source copy, raw text

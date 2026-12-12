@@ -44,6 +44,7 @@ export interface JobPosting extends BaseListing {
   industryLabels?: string[];
   keywords?: string[];
   numberOfPositions?: number;
+  euresId?: string;
 }
 
 export interface ListingTranslation {

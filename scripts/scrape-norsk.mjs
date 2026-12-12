@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decode } from 'turbo-stream';
 import he from 'he';
+import { EURES_SEARCH_API_URL, FINN_RENTALS_SEARCH_API_URL } from './norsk-sources.mjs';
+import { fetchJobWithRetry, normalizeFinnJob } from './finn-job-utils.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -58,7 +60,7 @@ async function mapLimit(items, limit, worker, onProgress) {
       try {
         results[current] = await worker(items[current], current);
       } catch (error) {
-        results[current] = { __error: error.message || String(error), item: items[current] };
+        results[current] = { __error: error.message || String(error), __status: error.status, item: items[current] };
       }
       completed++;
       if (onProgress && (completed % 25 === 0 || completed === items.length)) onProgress(completed, items.length);
@@ -197,7 +199,7 @@ function appendCache(file, key, value) {
 
 async function scrapeJobs() {
   console.log('[jobs] fetching EURES search pages...');
-  const endpoint = 'https://europa.eu/eures/api/jv-searchengine/public/jv-search/search';
+  const endpoint = EURES_SEARCH_API_URL;
   const sessionId = `norsk-${Date.now()}`;
   const makePayload = (page) => ({
     resultsPerPage: 50,
@@ -248,7 +250,7 @@ async function scrapeJobs() {
   }, (done, all) => console.log(`[jobs] details ${done}/${all}`));
 
   const byId = new Map(limitedSearch.map((job, i) => [job.id, { search: job, detail: details[i] }]));
-  const dedupe = new Map();
+  const candidates = [];
   let invalid = 0;
   for (const [id, pair] of byId) {
     const detail = pair.detail;
@@ -291,13 +293,87 @@ async function scrapeJobs() {
       publishedAt: isoDate(detail.creationDate || pair.search.creationDate),
       expiresAt: isoDate(profile.lastApplicationDate),
     });
-    const dedupeKey = norm(`${title}|${employer}|${location.city || location.region || ''}`);
-    const previous = dedupe.get(dedupeKey);
-    if (!previous || (posting.publishedAt || '') > (previous.publishedAt || '')) dedupe.set(dedupeKey, posting);
+    const externalText = [profile.description, ...(profile.applicationInstructions || [])].filter(Boolean).join('\n');
+    const finnId = externalText.match(/finn\.no\/(?:job\/ad\/)?(\d{5,})/)?.[1];
+    candidates.push({ posting, reference, finnId });
   }
-  const output = [...dedupe.values()].sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
-  fs.writeFileSync(OUT_JOBS, JSON.stringify(output, null, 2) + '\n');
-  console.log(`[jobs] wrote ${output.length} postings to ${OUT_JOBS}; skipped/errors ${invalid}; duplicates removed ${limitedSearch.length - invalid - output.length}`);
+
+  const externalFinnIds = [...new Set(candidates.map((candidate) => candidate.finnId).filter(Boolean))];
+  const finnCacheFile = path.join(CACHE_DIR, 'finn-job-details.jsonl');
+  const finnCache = readCache(finnCacheFile);
+  const refreshExternalFinn = process.env.REFRESH_EURES_FINN_DETAILS !== '0';
+  if (externalFinnIds.length) console.log(`[jobs] enriching ${externalFinnIds.length} EURES vacancies linked to FINN${refreshExternalFinn ? ' with fresh FINN details' : ''}...`);
+  const finnDetails = await mapLimit(externalFinnIds, 6, async (finnId) => {
+    if (!refreshExternalFinn && finnCache.has(finnId)) return finnCache.get(finnId);
+    const detail = await fetchJobWithRetry(finnId);
+    const compact = { ad: detail.ad, meta: detail.meta };
+    appendCache(finnCacheFile, finnId, compact);
+    return compact;
+  }, (done, all) => console.log(`[jobs] FINN detail enrichment ${done}/${all}`));
+  const finnDetailsById = new Map(externalFinnIds.map((finnId, index) => [finnId, finnDetails[index]]));
+
+  const existingJobs = [];
+  if (!LIMIT_JOBS && fs.existsSync(OUT_JOBS)) {
+    try {
+      existingJobs.push(...JSON.parse(fs.readFileSync(OUT_JOBS, 'utf8')));
+    } catch {}
+  }
+  const existingJobsById = new Map(existingJobs.map((job) => [job.id, job]));
+
+  const dedupe = new Map();
+  let enriched = 0;
+  let reusedEnrichment = 0;
+  let enrichmentFailures = 0;
+  let deadExternalFinn = 0;
+  for (const candidate of candidates) {
+    let finalPosting = candidate.posting;
+    if (candidate.finnId) {
+      const finnDetail = finnDetailsById.get(candidate.finnId);
+      if (finnDetail?.__status === 404 || finnDetail?.__status === 410) {
+        deadExternalFinn++;
+        continue;
+      }
+      const reusePreviousEnrichment = () => {
+        const previousEnrichment = existingJobsById.get(`finn-${candidate.finnId}`);
+        if (!previousEnrichment) return false;
+        finalPosting = { ...previousEnrichment, euresId: candidate.reference };
+        reusedEnrichment++;
+        return true;
+      };
+      if (finnDetail?.ad) {
+        try {
+          finalPosting = normalizeFinnJob(candidate.finnId, finnDetail, undefined, {
+            title: candidate.posting.title,
+            employer: candidate.posting.employer,
+            occupation: candidate.posting.occupation,
+            employmentType: candidate.posting.employmentType,
+            contractType: candidate.posting.contractType,
+            description: candidate.posting.description,
+            location: candidate.posting.location,
+            publishedAt: candidate.posting.publishedAt,
+            expiresAt: candidate.posting.expiresAt,
+            euresId: candidate.reference,
+          });
+          enriched++;
+        } catch {
+          if (!reusePreviousEnrichment()) enrichmentFailures++;
+        }
+      } else if (!reusePreviousEnrichment()) {
+        enrichmentFailures++;
+      }
+    }
+    const dedupeKey = norm(`${finalPosting.title}|${finalPosting.employer}|${finalPosting.location.city || finalPosting.location.region || ''}`);
+    const previous = dedupe.get(dedupeKey);
+    if (!previous || (finalPosting.publishedAt || '') > (previous.publishedAt || '')) dedupe.set(dedupeKey, finalPosting);
+  }
+
+  const currentOutput = [...dedupe.values()];
+  const preservedJobs = existingJobs.filter((job) => job?.source !== 'eures' && !job?.euresId);
+  const merged = new Map(preservedJobs.map((job) => [job.id, job]));
+  for (const posting of currentOutput) merged.set(posting.id, posting);
+  const output = [...merged.values()].sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
+  fs.writeFileSync(OUT_JOBS, JSON.stringify(output) + '\n');
+  console.log(`[jobs] wrote ${output.length} postings to ${OUT_JOBS}; current EURES/EURES-linked ${currentOutput.length}; enriched FINN ${enriched}/${externalFinnIds.length}; reused previous enrichments ${reusedEnrichment}; preserved non-EURES ${preservedJobs.length}; skipped/errors ${invalid}; duplicates removed ${candidates.length - deadExternalFinn - currentOutput.length}; dead external FINN ads ${deadExternalFinn}; enrichment failures ${enrichmentFailures}`);
 }
 
 function extractRentalDescription(ad, fallbackParts) {
@@ -363,7 +439,7 @@ async function fetchFinnDetailWithRetry(url, retries = 4) {
 
 async function scrapeRentals() {
   console.log('[rentals] fetching FINN search pages...');
-  const searchBase = 'https://www.finn.no/map/podium-resource/content/api/search/realestate/SEARCH_ID_REALESTATE_LETTINGS?price_to=19000&property_type=3&property_type=4&include_suggestions=false&rows=300';
+  const searchBase = FINN_RENTALS_SEARCH_API_URL;
   const first = await fetchJson(searchBase);
   const total = first.metadata?.result_size?.match_count || first.docs?.length || 0;
   const pageCount = Math.ceil(total / 300);
@@ -464,7 +540,7 @@ async function scrapeRentals() {
     }));
   }
   output.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
-  fs.writeFileSync(OUT_RENTALS, JSON.stringify(output, null, 2) + '\n');
+  fs.writeFileSync(OUT_RENTALS, JSON.stringify(output) + '\n');
   console.log(`[rentals] wrote ${output.length} rentals to ${OUT_RENTALS}; skipped/errors ${invalid}`);
   if (failures.length) console.log(`[rentals] first failures: ${failures.join(" | ")}`);
 }

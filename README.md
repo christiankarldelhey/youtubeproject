@@ -31,8 +31,11 @@ La interfaz muestra español por defecto cuando existe traducción y permite vol
 # Importa el filtro principal de EURES y el filtro de alquileres de FINN.no
 npm run scrape:norsk
 
-# Importa/actualiza el filtro de empleos de FINN.no
+# Importa/actualiza el filtro de empleos de FINN.no y quita empleos FINN que ya no están vigentes
 npm run import:finn-jobs
+
+# Quita empleos/alquileres cuya fecha límite ya pasó y poda traducciones de ids eliminados
+npm run clean:expired-listings
 
 # Traduce solo textos nuevos o modificados; requiere GEMINI_API_KEY en el entorno o en .env
 # Ejemplo de .env: GEMINI_API_KEY=tu_clave
@@ -41,9 +44,12 @@ npm run translate:listings
 # Valida ids, campos obligatorios, hashes y cobertura de traducciones/categorías
 npm run validate:listings
 
-# O ejecuta la actualización completa en el orden correcto
+# O ejecuta la actualización completa en el orden correcto:
+# EURES + alquileres FINN → empleos FINN → expirados → traducción → validación
 npm run update:listings
 ```
+
+`npm run update:listings` es el comando manual recomendado. Se detiene si una etapa falla para no dejar datos inconsistentes. Durante la actualización, las ofertas de EURES que solo apuntan a FINN.no se re-enriquecen con el detalle fresco de FINN y conservan `euresId` como vínculo de procedencia; así el sincronizador de FINN no las borra por error cuando no aparecen en el filtro independiente de empleos. Los alquileres se reescriben desde el filtro vigente de FINN, por lo que los anuncios que desaparecen o devuelven 404 quedan fuera.
 
 Los scripts guardan caché e informes en `.cache/norsk-scraper`, que no se commitea. La traducción reutiliza entradas existentes cuando el hash del texto original no cambió y escribe `src/data/listing-translations.json` parcialmente cada 5 lotes, además de la escritura final. También retraduce entradas incompletas: empleos sin categoría/ocupación traducida, descripciones largas que quedaron sin traducir o descripciones que conservan secciones en noruego/inglés.
 
