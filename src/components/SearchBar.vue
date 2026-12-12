@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { Input } from '@/components/ui/input';
-import { MapPin } from "lucide-vue-next";
+import { MapPin } from 'lucide-vue-next';
 import { useSearchLocation } from '../composables/useSearchLocation';
 import type { GeoFeature } from '../composables/useSearchLocation';
 import {
@@ -9,30 +9,27 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import type { center, bbox } from '../types/Map';
+import type { center, bbox } from '@/types/norsk';
 import { useMapStore } from '../store/mapStore';
-import SearchSettingsDialog from './SearchSettingsDialog.vue';
-import { useSearchSettings } from '../composables/useSearchSettings';
 import { useMobile } from '../composables/useMobile';
-import { Button } from '@/components/ui/button';
 
 const { isMobile } = useMobile();
-const { iconMap } = useSearchSettings();
 const mapStore = useMapStore();
-
-const emit = defineEmits(['fetch-videos']);
-
 const { autocompleteSearchLocation } = useSearchLocation();
+
 const term = ref('');
 const isPopoverOpen = ref(false);
-
 const autocompleteResults = ref<GeoFeature[] | null>(null);
 
 const handleAutocomplete = async () => {
+  if (term.value.trim().length < 2) {
+    autocompleteResults.value = null;
+    isPopoverOpen.value = false;
+    return;
+  }
   const results = await autocompleteSearchLocation(term.value);
   autocompleteResults.value = results || null;
-  if (!results) return;
-  isPopoverOpen.value = results.length > 0;
+  isPopoverOpen.value = Boolean(results?.length);
 };
 
 const closeAndGoToLocation = (coordinates: center, bbox?: bbox) => {
@@ -40,76 +37,55 @@ const closeAndGoToLocation = (coordinates: center, bbox?: bbox) => {
   autocompleteResults.value = null;
   isPopoverOpen.value = false;
   const [lng, lat] = coordinates;
-  mapStore.triggerFlyTo([lat, lng], 12, bbox);
+  mapStore.triggerFlyTo([lat, lng], 11, bbox);
 };
 
-const settingsDialogOpen = ref(false);
-
-const manageSettingsDialog = (value: boolean) => {
-  settingsDialogOpen.value = value;
-};
-
-watch(term, (newVal) => {
-  if (!newVal) {
-    isPopoverOpen.value = false;
-  }
+watch(term, (newValue) => {
+  if (!newValue) isPopoverOpen.value = false;
 });
-
 </script>
 
 <template>
   <Popover v-model:open="isPopoverOpen">
     <div
-    class="fixed top-5 flex items-center z-9999"
-    :class="isMobile ? 'left-2' : 'right-16'"
-    >
-      <Button
-            @click="manageSettingsDialog(true)"
-            class="flex items-center gap-2 w-full p-2 mr-2 rounded-md transition-colors
-                    cursor-pointer bg-white text-primary hover:bg-white h-9 w-9" >
-            <component :is="iconMap[mapStore.searchQuery.icon as keyof typeof iconMap]" />
-        </Button>
-      <div class="relative rounded-md bg-white">
+      class="fixed top-5 z-9999 flex items-center"
+      :class="isMobile ? 'right-2' : 'right-5'">
+      <div
+        class="relative rounded-xl bg-white shadow-lg ring-1 ring-black/5"
+        :class="isMobile ? 'w-52' : 'w-80'">
         <PopoverTrigger as-child>
-          <Input 
+          <Input
             v-model="term"
-            size="lg"
             autocomplete="off"
-            id="search" 
-            type="text" 
-            :placeholder="$t('search_placeholder')" 
-            @keyup="handleAutocomplete"
-            class="pl-10"
-            :class="isMobile ? 'w-50' : 'w-80'"
-          />
-          </PopoverTrigger>
-          <span class="absolute left-3 top-1/2 -translate-y-1/2">
-            <MapPin class="h-4 w-4 text-muted-foreground" />
-          </span>
-        </div>
-        <PopoverContent 
-          v-if="autocompleteResults && autocompleteResults.length > 0" 
-          class="bg-white rounded shadow-lg z-9999"
-          :class="isMobile ? 'w-60' : 'w-80'"
-          side="bottom" 
-          align="start"
-        >
-        <div>
-          <ul>
-            <li 
-              @click="closeAndGoToLocation(result.geometry.coordinates, result.bbox)"
-              v-for="result in autocompleteResults"
-              class="p-2 hover:bg-gray-100 cursor-pointer rounded">
-              {{ result.properties.address_line1 }}, 
-              {{ result.properties.city ? result.properties.city + ', ' : '' }}
-              {{ result.properties.country ?? '' }}
-            </li>
-          </ul>
-        </div>
+            id="search"
+            type="text"
+            :placeholder="$t('search_placeholder')"
+            class="w-full border-0 pl-10 shadow-none focus-visible:ring-0"
+            @keyup="handleAutocomplete" />
+        </PopoverTrigger>
+        <span class="absolute left-3 top-1/2 -translate-y-1/2">
+          <MapPin class="h-4 w-4 text-muted-foreground" />
+        </span>
+      </div>
+
+      <PopoverContent
+        v-if="autocompleteResults && autocompleteResults.length > 0"
+        class="z-9999 rounded-xl bg-white shadow-lg"
+        :class="isMobile ? 'w-60' : 'w-80'"
+        side="bottom"
+        align="start">
+        <ul>
+          <li
+            v-for="result in autocompleteResults"
+            :key="result.properties.place_id"
+            class="cursor-pointer rounded-lg p-2 text-sm hover:bg-gray-100"
+            @click="closeAndGoToLocation(result.geometry.coordinates, result.bbox)">
+            {{ result.properties.address_line1 }},
+            {{ result.properties.city ? result.properties.city + ', ' : '' }}
+            {{ result.properties.country ?? '' }}
+          </li>
+        </ul>
       </PopoverContent>
     </div>
   </Popover>
-  <SearchSettingsDialog 
-    :open="settingsDialogOpen" 
-    @close="manageSettingsDialog(false)" />
 </template>

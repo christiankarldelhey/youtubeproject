@@ -1,24 +1,45 @@
 import { defineStore } from 'pinia';
-import type { MapStoreState, zoom, center, selectedPin, bbox, SearchOption } from '../types/Map';
+import type { MapStoreState, zoom, center, bbox, ListingCategory, NorskListing } from '@/types/norsk';
 
 export const useMapStore = defineStore('map', {
   state: () => ({
-    zoom: 2,
-    center: [47.41322, -1.219482] as [number, number],
-    selectedPin: null,
-    flyToTarget: null as { center: center; zoom?: zoom, bbox?: bbox } | null,
-    dialogOpen: false,
-    showSearchButton: false,
-    selectedOption: { value: 'search', expanded: false },
-    searchQuery: { value: 'travel', icon: 'MapIcon' },
-    showMobileVideoDetail: false,
+    zoom: 5,
+    center: [64.5, 11.5] as center,
+    selectedListing: null,
+    detailOpen: false,
+    mobileDetailOpen: false,
+    selectedCategory: 'employment',
+    sidebarExpanded: true,
+    flyToTarget: null as { center: center; zoom?: zoom; bbox?: bbox } | null,
   }) as MapStoreState,
   actions: {
-    setSelectedOption(value: 'search' | 'favorites', expanded: boolean): void {
-      this.selectedOption = { value, expanded };
+    setCategory(category: ListingCategory, expanded = true): void {
+      this.selectedCategory = category;
+      this.sidebarExpanded = expanded;
+      this.detailOpen = false;
     },
-    setSearchQuery(query: SearchOption): void {
-      this.searchQuery = query;
+    setSidebarExpanded(expanded: boolean): void {
+      this.sidebarExpanded = expanded;
+      if (!expanded) this.detailOpen = false;
+    },
+    selectListing(listing: NorskListing, openDetail = true): void {
+      this.selectedListing = listing;
+      this.detailOpen = openDetail;
+      if (openDetail) this.sidebarExpanded = true;
+    },
+    openMobileListing(listing: NorskListing): void {
+      this.selectedListing = listing;
+      this.mobileDetailOpen = true;
+      this.sidebarExpanded = false;
+    },
+    closeDetail(): void {
+      this.detailOpen = false;
+      this.mobileDetailOpen = false;
+    },
+    clearSelectedListing(): void {
+      this.selectedListing = null;
+      this.detailOpen = false;
+      this.mobileDetailOpen = false;
     },
     setZoom(newZoom: zoom): void {
       this.zoom = newZoom;
@@ -26,27 +47,11 @@ export const useMapStore = defineStore('map', {
     setCenter(newCenter: center): void {
       this.center = newCenter;
     },
-    selectPin(pinId: selectedPin): void {
-      this.selectedPin = pinId;
-    },
-    setDialogOpen(value: boolean): void {
-      this.dialogOpen = value;
-    },
-    setShowSearchButton(value: boolean): void {
-      this.showSearchButton = value;
-    },
     triggerFlyTo(center: center, zoom?: zoom, bbox?: bbox) {
       this.flyToTarget = { center, zoom, bbox };
     },
     clearFlyToTarget() {
       this.flyToTarget = null;
-    },
-    clearSelectedPin() {
-      console.log('clearing selected pin');
-      this.selectedPin = null;
-    },
-    setMobileVideoDetail(value: boolean): void {
-      this.showMobileVideoDetail = value;
     },
   },
 });

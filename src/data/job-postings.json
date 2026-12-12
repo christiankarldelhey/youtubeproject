@@ -1,0 +1,142 @@
+[
+  {
+    "id": "job-eures-001",
+    "category": "employment",
+    "title": "Senior Frontend Engineer",
+    "employer": "OsloTech AS",
+    "occupation": "Software developer",
+    "employmentType": "full_time",
+    "contractType": "permanent",
+    "salaryMinNokMonthly": 52000,
+    "salaryMaxNokMonthly": 64000,
+    "description": "Frontend engineer role focused on Vue, TypeScript and design systems for a product team in central Oslo.",
+    "location": {
+      "latitude": 59.9139,
+      "longitude": 10.7522,
+      "city": "Oslo",
+      "municipality": "Oslo",
+      "region": "Oslo",
+      "country": "Norway",
+      "precision": "exact"
+    },
+    "source": "eures",
+    "sourceUrl": "https://example.com/jobs/job-eures-001",
+    "publishedAt": "2026-05-20",
+    "expiresAt": "2026-07-01"
+  },
+  {
+    "id": "job-finn-002",
+    "category": "employment",
+    "title": "Registered Nurse",
+    "employer": "Bergen Care Group",
+    "occupation": "Nursing professional",
+    "employmentType": "full_time",
+    "contractType": "permanent",
+    "salaryText": "According to collective agreement",
+    "description": "Nurse position in a municipal health service with rotating shifts and Norwegian language support.",
+    "location": {
+      "latitude": 60.3929,
+      "longitude": 5.3221,
+      "city": "Bergen",
+      "municipality": "Bergen",
+      "region": "Vestland",
+      "country": "Norway",
+      "precision": "approximate"
+    },
+    "source": "finn",
+    "sourceUrl": "https://example.com/jobs/job-finn-002",
+    "publishedAt": "2026-05-25"
+  },
+  {
+    "id": "job-eures-003",
+    "category": "employment",
+    "title": "Mechanical Engineer",
+    "employer": "Trondheim Industrial Labs",
+    "occupation": "Mechanical engineer",
+    "employmentType": "full_time",
+    "contractType": "temporary",
+    "salaryMinNokMonthly": 50000,
+    "salaryMaxNokMonthly": 58000,
+    "description": "Twelve-month engineering contract supporting prototype development for maritime equipment.",
+    "location": {
+      "latitude": 63.4305,
+      "longitude": 10.3951,
+      "city": "Trondheim",
+      "municipality": "Trondheim",
+      "region": "Trøndelag",
+      "country": "Norway",
+      "precision": "exact"
+    },
+    "source": "eures",
+    "sourceUrl": "https://example.com/jobs/job-eures-003",
+    "publishedAt": "2026-05-18"
+  },
+  {
+    "id": "job-finn-004",
+    "category": "employment",
+    "title": "Industrial Electrician",
+    "employer": "Stavanger Energy Services",
+    "occupation": "Electrician",
+    "employmentType": "full_time",
+    "contractType": "permanent",
+    "description": "Industrial electrician position for energy infrastructure projects around Stavanger.",
+    "location": {
+      "latitude": 58.9699,
+      "longitude": 5.7331,
+      "city": "Stavanger",
+      "municipality": "Stavanger",
+      "region": "Rogaland",
+      "country": "Norway",
+      "precision": "approximate"
+    },
+    "source": "finn",
+    "sourceUrl": "https://example.com/jobs/job-finn-004",
+    "publishedAt": "2026-05-28"
+  },
+  {
+    "id": "job-finn-005",
+    "category": "employment",
+    "title": "Chef de Partie",
+    "employer": "Fjord Restaurant Oslo",
+    "occupation": "Chef",
+    "employmentType": "part_time",
+    "contractType": "permanent",
+    "salaryMinNokMonthly": 31000,
+    "salaryMaxNokMonthly": 36000,
+    "description": "Part-time chef role in a Nordic restaurant, with evening and weekend shifts.",
+    "location": {
+      "latitude": 59.9112,
+      "longitude": 10.7315,
+      "city": "Oslo",
+      "municipality": "Oslo",
+      "region": "Oslo",
+      "country": "Norway",
+      "precision": "exact"
+    },
+    "source": "finn",
+    "sourceUrl": "https://example.com/jobs/job-finn-005",
+    "publishedAt": "2026-05-30"
+  },
+  {
+    "id": "job-eures-006",
+    "category": "employment",
+    "title": "Warehouse Logistics Coordinator",
+    "employer": "Vestland Logistics",
+    "occupation": "Logistics coordinator",
+    "employmentType": "full_time",
+    "contractType": "temporary",
+    "description": "Logistics coordinator role covering inbound goods, inventory planning and shift coordination.",
+    "location": {
+      "latitude": 60.3738,
+      "longitude": 5.3391,
+      "city": "Bergen",
+      "municipality": "Bergen",
+      "region": "Vestland",
+      "country": "Norway",
+      "precision": "exact"
+    },
+    "source": "eures",
+    "sourceUrl": "https://example.com/jobs/job-eures-006",
+    "publishedAt": "2026-05-22"
+  }
+]

@@ -1,0 +1,49 @@
+# Norsk
+
+Norsk helps a household evaluate where in Norway to live by comparing employment opportunities and rental costs in one geographic view.
+
+## Language
+
+**Listing**:
+A map-visible opportunity that can be inspected in the sidebar. A Listing is either a Job Posting or a Rental Listing.
+_Avoid_: pin, marker, result, video
+
+**Listing Category**:
+The top-level classification of a Listing: employment or rental.
+_Avoid_: topic, search type, type
+
+**Job Posting**:
+A concrete employment opportunity advertised for a location in Norway.
+_Avoid_: job, vacancy, position, employment ad
+
+**Rental Listing**:
+A concrete housing rental opportunity advertised for a location in Norway.
+_Avoid_: rental, accommodation, property, housing ad
+
+**Listing Source**:
+The original publication channel of a Listing: EURES, FINN.no, Airbnb, or another channel.
+_Avoid_: provider, API, feed
+
+**Location**:
+The normalized geographic identity of a Listing, including coordinates and, when known, city, municipality, region, and location precision.
+_Avoid_: place, address, map point
+
+**Exact Location**:
+A Location whose coordinates identify the advertised place closely enough to compare it with nearby opportunities.
+_Avoid_: precise coordinates, verified point
+
+**Approximate Location**:
+A Location whose coordinates represent a nearby city, municipality, or area rather than the exact advertised place.
+_Avoid_: guessed location, fuzzy point
+
+**Temporary Rental**:
+A Rental Listing intended for a stay of up to six months.
+_Avoid_: short stay, temporary housing, vacation rental
+
+**Long-Term Rental**:
+A Rental Listing intended for more than six months or without a defined end date.
+_Avoid_: fixed rental, permanent rental, normal rental
+
+**Estimated Monthly Rent**:
+The normalized monthly cost in Norwegian kroner for a Rental Listing when it can be calculated reasonably from source information. It is absent when the cost cannot be compared reliably.
+_Avoid_: normalized price, monthly price, rent estimate

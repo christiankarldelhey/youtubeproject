@@ -27,6 +27,7 @@ export function useSearchLocation() {
     const endpoint = 'https://api.geoapify.com/v1/geocode/autocomplete';
     const params = {
       text: term,
+      filter: 'countrycode:no',
       apiKey: import.meta.env.VITE_GEOAPIFY_API_KEY
     };
     try {

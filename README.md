@@ -1,5 +1,25 @@
-# Vue 3 + TypeScript + Vite
+# Norsk
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Norsk compara ofertas de empleo y alquileres en Noruega dentro de un mismo mapa. La interfaz usa Vue 3, TypeScript, Vite, Leaflet y datos JSON locales pre-modelados.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## Desarrollo
+
+```bash
+npm install
+npm run dev
+```
+
+## Verificación
+
+```bash
+npm run build
+```
+
+## Datos
+
+Los datos iniciales son mocks representativos en:
+
+- `src/data/job-postings.json`
+- `src/data/rental-listings.json`
+
+El vocabulario del dominio está documentado en `CONTEXT.md`.

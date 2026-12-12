@@ -1,56 +1,65 @@
-  
-  <script setup lang="ts">
-  import { XIcon, HeartIcon } from "lucide-vue-next";
-  import { watch } from "vue";
-  import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet';
-  import VideoList from './VideoList.vue';
-  import { useMapStore } from '../store/mapStore';
-  import type { VideoMarker } from "../types/Map";
-  import { useSearchSettings } from '../composables/useSearchSettings';
-  import { useI18n } from 'vue-i18n';
+<script setup lang="ts">
+import { computed } from 'vue';
+import { Briefcase, Home } from 'lucide-vue-next';
+import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import ListingList from './ListingList.vue';
+import { useMapStore } from '../store/mapStore';
+import type { JobPosting, NorskListing, RentalListing } from '@/types/norsk';
 
-  const { t } = useI18n();
-  const mapStore = useMapStore();
-  const props = defineProps<{ videos: VideoMarker[]; favorites: VideoMarker[]; open: boolean }>();
-  const { iconMap } = useSearchSettings();
-  
-  watch(() => props.videos, (newVideos) => {
-    if (newVideos.length > 0) {
-      mapStore.setSelectedOption('search', false);
-    }
-  }, { deep: true });
-  
-  </script>
-  
-  <template>
-    <!-- Mobile view -->
-    <div class="block md:hidden mobile-sheet">
-        <Sheet 
-            class="bg-background" 
-            :open="props.open" 
-            @update:open="$emit('update:open')">
-        <SheetContent side="bottom" class="h-[55vh] mb-12 p-0 w-full bg-background overflow-y-auto overflow-x-hidden">
-            <SheetHeader class="p-4 border-b sticky top-0 bg-background z-10">
-            <div class="flex items-center justify-between w-full">
-                <div v-if="mapStore.selectedOption.value === 'search'" class="text-primary text-sm truncate">
-                  <span class="flex flex-row items-center gap-2 text-primary font-semibold">
-                    <component :is="iconMap[mapStore.searchQuery.icon as keyof typeof iconMap]" class="h-4 w-4" /> {{ t('sidebar.search_results', { label: t(mapStore.searchQuery.value) }) }}
-                  </span>
-                </div>
-                <span class="flex flex-row items-center gap-2 text-primary font-semibold" v-if="mapStore.selectedOption.value === 'favorites'">
-                  <HeartIcon class="h-4 w-4" /> {{ t('sidebar.favorites') }}
-                </span>
-                <XIcon 
-                @click="mapStore.setSelectedOption(mapStore.selectedOption.value, false)" 
-                class="flex-shrink-0 h-4 w-4 text-right cursor-pointer"
-                />
+const props = defineProps<{
+  jobPostings: JobPosting[];
+  rentalListings: RentalListing[];
+  open: boolean;
+}>();
+
+const emit = defineEmits<{
+  'update:open': [];
+}>();
+
+const mapStore = useMapStore();
+
+const activeListings = computed<NorskListing[]>(() => {
+  return mapStore.selectedCategory === 'employment' ? props.jobPostings : props.rentalListings;
+});
+
+const openDetail = (listing: NorskListing) => {
+  mapStore.openMobileListing(listing);
+};
+</script>
+
+<template>
+  <div class="mobile-sheet block md:hidden">
+    <Sheet :open="props.open" @update:open="emit('update:open')">
+      <SheetContent side="bottom" class="!z-9999 mb-12 h-[62vh] w-full overflow-y-auto overflow-x-hidden bg-background p-0">
+        <SheetHeader class="sticky top-0 z-10 border-b bg-background p-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                class="rounded-full"
+                :class="mapStore.selectedCategory === 'employment' ? 'bg-blue-600 text-white hover:bg-blue-600' : 'bg-gray-100 text-primary hover:bg-gray-200'"
+                @click="mapStore.setCategory('employment', true)">
+                <Briefcase class="mr-1 h-4 w-4" /> Empleo
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                class="rounded-full"
+                :class="mapStore.selectedCategory === 'rental' ? 'bg-emerald-600 text-white hover:bg-emerald-600' : 'bg-gray-100 text-primary hover:bg-gray-200'"
+                @click="mapStore.setCategory('rental', true)">
+                <Home class="mr-1 h-4 w-4" /> Alquileres
+              </Button>
             </div>
-            </SheetHeader>
-            <div class="p-1">
-                <VideoList v-if="mapStore.selectedOption.value === 'search'" :videos="props.videos" />
-                <VideoList v-if="mapStore.selectedOption.value === 'favorites'" :videos="props.favorites" />
-            </div>
-        </SheetContent>
-        </Sheet>
-    </div>
+          </div>
+        </SheetHeader>
+
+        <ListingList
+          :listings="activeListings"
+          :category="mapStore.selectedCategory"
+          @select="openDetail" />
+      </SheetContent>
+    </Sheet>
+  </div>
 </template>
