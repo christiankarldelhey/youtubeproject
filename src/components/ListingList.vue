@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { Briefcase, ChevronDownIcon, ChevronUpIcon, Home, MapPin } from 'lucide-vue-next';
 import type { ListingCategory, NorskListing } from '@/types/norsk';
 import ListingFilters from './ListingFilters.vue';
+import { useListingListState } from '../composables/useListingListState';
 import {
   getEmploymentSummary,
   getRentalPriceLabel,
@@ -19,31 +20,75 @@ const emit = defineEmits<{
   select: [listing: NorskListing];
 }>();
 
-const collapsedPlaces = ref<Record<string, boolean>>({});
-const visibleCounts = ref<Record<string, number>>({});
+const listState = useListingListState();
 const initialVisibleCount = 25;
 const visibleCountStep = 50;
+const rootRef = useTemplateRef<HTMLElement>('root');
+let scrollContainer: HTMLElement | null = null;
+let restoreScrollFrame: number | undefined;
 
 const groupedListings = computed(() => groupListingsByPlace(props.listings, props.category));
+
+const findScrollContainer = (): HTMLElement | null => {
+  const element = rootRef.value?.closest('[data-list-scroll-container]');
+  return element instanceof HTMLElement ? element : null;
+};
+
+const saveScrollPosition = () => {
+  if (!scrollContainer) return;
+  listState.setScrollTop(props.category, scrollContainer.scrollTop);
+};
+
+const restoreScrollPosition = () => {
+  if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame);
+  restoreScrollFrame = requestAnimationFrame(() => {
+    const container = scrollContainer ?? findScrollContainer();
+    if (!container) return;
+    container.scrollTop = listState.getScrollTop(props.category);
+  });
+};
+
+onMounted(() => {
+  scrollContainer = findScrollContainer();
+  scrollContainer?.addEventListener('scroll', saveScrollPosition, { passive: true });
+  void nextTick(restoreScrollPosition);
+});
+
+onBeforeUnmount(() => {
+  saveScrollPosition();
+  scrollContainer?.removeEventListener('scroll', saveScrollPosition);
+  if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame);
+});
+
+watch(() => props.category, async () => {
+  await nextTick();
+  restoreScrollPosition();
+});
+
+watch(() => props.listings.length, async (length) => {
+  if (!length) return;
+  await nextTick();
+  restoreScrollPosition();
+});
 
 const emptyLabel = computed(() => props.category === 'employment'
   ? 'No hay empleos que coincidan con los filtros seleccionados.'
   : 'No hay alquileres que coincidan con el precio máximo seleccionado.');
 
 const isCollapsed = (place: string, index: number): boolean => {
-  return collapsedPlaces.value[place] ?? index >= 3;
+  return listState.getCollapsed(props.category, place) ?? index >= 3;
 };
 
 const toggleCollapse = (place: string, index: number) => {
-  collapsedPlaces.value[place] = !isCollapsed(place, index);
+  listState.setCollapsed(props.category, place, !isCollapsed(place, index));
 };
 
 const getVisibleCount = (place: string): number => {
-  return visibleCounts.value[place] ?? initialVisibleCount;
+  return listState.getVisibleCount(props.category, place, initialVisibleCount);
 };
 
 const showMore = (place: string) => {
-  visibleCounts.value[place] = getVisibleCount(place) + visibleCountStep;
+  listState.setVisibleCount(props.category, place, getVisibleCount(place) + visibleCountStep);
 };
 
 const getPrimaryMeta = (listing: NorskListing): string => {
@@ -62,7 +107,7 @@ const getListingImage = (listing: NorskListing): string | undefined => {
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <ListingFilters :category="category" />
 
     <div v-if="props.listings.length === 0" class="p-4 text-sm text-primary">

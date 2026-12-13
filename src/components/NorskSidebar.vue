@@ -106,7 +106,7 @@ const openDetail = (listing: NorskListing) => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <div v-if="state === 'expanded'" class="h-screen flex-1 overflow-y-auto bg-background">
+        <div v-if="state === 'expanded'" data-list-scroll-container class="h-screen flex-1 overflow-y-auto bg-background">
           <div class="sticky top-0 z-10 flex cursor-default flex-row items-center justify-between gap-3 border-b bg-background p-4 text-primary shadow-sm">
             <div class="flex min-w-0 flex-row items-center gap-2">
               <Button

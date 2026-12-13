@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { ChevronDown, X } from 'lucide-vue-next';
 import type { ListingCategory } from '@/types/norsk';
 import { useListings } from '../composables/useListings';
+import { useListingListState } from '../composables/useListingListState';
 
 const props = defineProps<{
   category: ListingCategory;
@@ -18,8 +19,13 @@ const {
   clearListingFilters,
 } = useListings();
 
+const listState = useListingListState();
 const rentInput = shallowRef<string | number>(maxMonthlyRent.value ?? '');
 let rentDebounce: ReturnType<typeof setTimeout> | undefined;
+
+const handleFiltersToggle = (event: Event) => {
+  listState.setFiltersOpen(props.category, (event.target as HTMLDetailsElement).open);
+};
 
 watch(maxMonthlyRent, (value) => {
   rentInput.value = value ?? '';
@@ -58,7 +64,7 @@ const clearCurrentFilter = () => {
 <template>
   <div class="border-b bg-white p-3 text-primary">
     <div v-if="category === 'employment'">
-      <details class="group">
+      <details class="group" :open="listState.isFiltersOpen(category)" @toggle="handleFiltersToggle">
         <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-1 py-1 text-sm font-semibold transition-colors hover:bg-secondary [&::-webkit-details-marker]:hidden">
           <span class="flex items-center gap-2">
             Tipo de trabajo

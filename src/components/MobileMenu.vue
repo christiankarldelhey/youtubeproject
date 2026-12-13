@@ -31,7 +31,7 @@ const openDetail = (listing: NorskListing) => {
 <template>
   <div class="mobile-sheet block md:hidden">
     <Sheet :open="props.open" @update:open="emit('update:open')">
-      <SheetContent side="bottom" class="!z-9999 mb-12 h-[62vh] w-full overflow-y-auto overflow-x-hidden bg-background p-0">
+      <SheetContent side="bottom" data-list-scroll-container class="!z-9999 mb-12 h-[62vh] w-full overflow-y-auto overflow-x-hidden bg-background p-0">
         <SheetHeader class="sticky top-0 z-10 border-b bg-background p-4">
           <div class="flex items-center justify-between gap-2">
             <div class="flex gap-2">
