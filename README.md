@@ -46,10 +46,13 @@ npm run validate:listings
 
 # O ejecuta la actualización completa en el orden correcto:
 # EURES + alquileres FINN → empleos FINN → expirados → traducción → validación
+# → commit y push de los JSON de datos
 npm run update:listings
 ```
 
-`npm run update:listings` es el comando manual recomendado. Se detiene si una etapa falla para no dejar datos inconsistentes. Durante la actualización, las ofertas de EURES que solo apuntan a FINN.no se re-enriquecen con el detalle fresco de FINN y conservan `euresId` como vínculo de procedencia; así el sincronizador de FINN no las borra por error cuando no aparecen en el filtro independiente de empleos. Los alquileres se reescriben desde el filtro vigente de FINN, por lo que los anuncios que desaparecen o devuelven 404 quedan fuera.
+`npm run update:listings` es el comando manual recomendado. Se detiene si una etapa falla para no dejar datos inconsistentes. Si la validación termina correctamente, commitea y pushea únicamente estos archivos de datos: `src/data/job-postings.json`, `src/data/rental-listings.json` y `src/data/listing-translations.json`. Nunca incluye otros archivos staged o modificados; si hay cambios staged ajenos a esos JSON, se detiene con un aviso. Para actualizar sin commitear usa `npm run update:listings -- --no-commit`; para commitear sin pushear usa `npm run update:listings -- --no-push`.
+
+Durante la actualización, las ofertas de EURES que solo apuntan a FINN.no se re-enriquecen con el detalle fresco de FINN y conservan `euresId` como vínculo de procedencia; así el sincronizador de FINN no las borra por error cuando no aparecen en el filtro independiente de empleos. Los alquileres se reescriben desde el filtro vigente de FINN, por lo que los anuncios que desaparecen o devuelven 404 quedan fuera.
 
 Los scripts guardan caché e informes en `.cache/norsk-scraper`, que no se commitea. La traducción reutiliza entradas existentes cuando el hash del texto original no cambió y escribe `src/data/listing-translations.json` parcialmente cada 5 lotes, además de la escritura final. También retraduce entradas incompletas: empleos sin categoría/ocupación traducida, descripciones largas que quedaron sin traducir o descripciones que conservan secciones en noruego/inglés.
 
