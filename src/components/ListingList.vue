@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import { Briefcase, ChevronDownIcon, ChevronUpIcon, Home, MapPin } from 'lucide-vue-next';
+import { Briefcase, Home, MapPin } from 'lucide-vue-next';
 import type { ListingCategory, NorskListing } from '@/types/norsk';
 import ListingFilters from './ListingFilters.vue';
 import { useListingListState } from '../composables/useListingListState';
 import {
   getEmploymentSummary,
+  getListingPlace,
   getRentalPriceLabel,
   getRentalSummary,
-  groupListingsByPlace,
 } from '@/utils/listings';
 
 const props = defineProps<{
@@ -27,7 +27,21 @@ const rootRef = useTemplateRef<HTMLElement>('root');
 let scrollContainer: HTMLElement | null = null;
 let restoreScrollFrame: number | undefined;
 
-const groupedListings = computed(() => groupListingsByPlace(props.listings, props.category));
+const sortedListings = computed(() => {
+  return [...props.listings].sort((a, b) => {
+    if (props.category === 'employment') {
+      return (b.publishedAt || '').localeCompare(a.publishedAt || '') || a.title.localeCompare(b.title, 'es');
+    }
+
+    const aPrice = a.category === 'rental' ? a.estimatedMonthlyNok ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
+    const bPrice = b.category === 'rental' ? b.estimatedMonthlyNok ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
+    return aPrice - bPrice || a.title.localeCompare(b.title, 'es');
+  });
+});
+
+const visibleCount = computed(() => listState.getVisibleCount(props.category, initialVisibleCount));
+const visibleListings = computed(() => sortedListings.value.slice(0, visibleCount.value));
+const hiddenCount = computed(() => Math.max(0, sortedListings.value.length - visibleCount.value));
 
 const findScrollContainer = (): HTMLElement | null => {
   const element = rootRef.value?.closest('[data-list-scroll-container]');
@@ -72,23 +86,11 @@ watch(() => props.listings.length, async (length) => {
 });
 
 const emptyLabel = computed(() => props.category === 'employment'
-  ? 'No hay empleos que coincidan con los filtros seleccionados.'
-  : 'No hay alquileres que coincidan con el precio máximo seleccionado.');
+  ? 'No hay empleos en la zona visible del mapa que coincidan con los filtros seleccionados.'
+  : 'No hay alquileres en la zona visible del mapa que coincidan con el precio máximo seleccionado.');
 
-const isCollapsed = (place: string, index: number): boolean => {
-  return listState.getCollapsed(props.category, place) ?? index >= 3;
-};
-
-const toggleCollapse = (place: string, index: number) => {
-  listState.setCollapsed(props.category, place, !isCollapsed(place, index));
-};
-
-const getVisibleCount = (place: string): number => {
-  return listState.getVisibleCount(props.category, place, initialVisibleCount);
-};
-
-const showMore = (place: string) => {
-  listState.setVisibleCount(props.category, place, getVisibleCount(place) + visibleCountStep);
+const showMore = () => {
+  listState.setVisibleCount(props.category, visibleCount.value + visibleCountStep);
 };
 
 const getPrimaryMeta = (listing: NorskListing): string => {
@@ -115,65 +117,53 @@ const getListingImage = (listing: NorskListing): string | undefined => {
     </div>
 
     <div v-else>
-      <div v-for="(group, groupIndex) in groupedListings" :key="group.place">
       <button
+        v-for="listing in visibleListings"
+        :key="listing.id"
         type="button"
-        class="flex w-full cursor-pointer items-center justify-between border-b bg-white px-4 py-3 text-left text-primary"
-        @click="toggleCollapse(group.place, groupIndex)">
-        <span class="flex items-center gap-2">
-          <MapPin class="h-4 w-4 text-gray-500" />
-          <span class="text-sm font-medium text-gray-600">{{ group.place.toUpperCase() }} ({{ group.listings.length }})</span>
-        </span>
-        <ChevronDownIcon v-if="isCollapsed(group.place, groupIndex)" class="h-4 w-4 text-gray-500" />
-        <ChevronUpIcon v-else class="h-4 w-4 text-gray-500" />
+        class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
+        @click="emit('select', listing)">
+        <div class="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl">
+          <img
+            v-if="getListingImage(listing)"
+            :src="getListingImage(listing)"
+            :alt="listing.title"
+            loading="lazy"
+            class="h-full w-full object-cover" />
+          <div
+            v-else
+            class="flex h-full w-full items-center justify-center"
+            :class="listing.category === 'employment'
+              ? 'bg-gradient-to-br from-blue-50 via-blue-100 to-slate-100 text-blue-700'
+              : 'bg-gradient-to-br from-emerald-50 via-emerald-100 to-lime-50 text-emerald-700'">
+            <Briefcase v-if="listing.category === 'employment'" class="h-7 w-7" />
+            <Home v-else class="h-7 w-7" />
+          </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <h4 class="line-clamp-2 pb-1 text-sm font-semibold leading-snug">{{ listing.title }}</h4>
+          <p class="line-clamp-1 text-xs font-medium" :class="listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'">
+            {{ getPrimaryMeta(listing) }}
+          </p>
+          <p v-if="getSecondaryMeta(listing)" class="mt-1 line-clamp-1 text-xs text-gray-500">
+            {{ getSecondaryMeta(listing) }}
+          </p>
+          <p class="mt-1 flex items-center gap-1 text-xs font-medium text-gray-500">
+            <MapPin class="h-3.5 w-3.5 shrink-0" />
+            <span class="truncate">{{ getListingPlace(listing) }}</span>
+          </p>
+          <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">{{ listing.description }}</p>
+        </div>
       </button>
 
-      <div v-if="!isCollapsed(group.place, groupIndex)">
-        <button
-          v-for="listing in group.listings.slice(0, getVisibleCount(group.place))"
-          :key="listing.id"
-          type="button"
-          class="flex w-full cursor-pointer gap-3 border-b p-4 text-left text-primary transition-colors hover:bg-secondary"
-          @click="emit('select', listing)">
-          <div class="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl">
-            <img
-              v-if="getListingImage(listing)"
-              :src="getListingImage(listing)"
-              :alt="listing.title"
-              loading="lazy"
-              class="h-full w-full object-cover" />
-            <div
-              v-else
-              class="flex h-full w-full items-center justify-center"
-              :class="listing.category === 'employment'
-                ? 'bg-gradient-to-br from-blue-50 via-blue-100 to-slate-100 text-blue-700'
-                : 'bg-gradient-to-br from-emerald-50 via-emerald-100 to-lime-50 text-emerald-700'">
-              <Briefcase v-if="listing.category === 'employment'" class="h-7 w-7" />
-              <Home v-else class="h-7 w-7" />
-            </div>
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <h4 class="line-clamp-2 pb-1 text-sm font-semibold leading-snug">{{ listing.title }}</h4>
-            <p class="line-clamp-1 text-xs font-medium" :class="listing.category === 'employment' ? 'text-blue-700' : 'text-emerald-700'">
-              {{ getPrimaryMeta(listing) }}
-            </p>
-            <p v-if="getSecondaryMeta(listing)" class="mt-1 line-clamp-1 text-xs text-gray-500">
-              {{ getSecondaryMeta(listing) }}
-            </p>
-            <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-600">{{ listing.description }}</p>
-          </div>
-        </button>
-
-        <button
-          v-if="group.listings.length > getVisibleCount(group.place)"
-          type="button"
-          class="w-full cursor-pointer border-b bg-white px-4 py-3 text-center text-sm font-semibold text-accent transition-colors hover:bg-secondary"
-          @click="showMore(group.place)">
-          Mostrar más en {{ group.place }} ({{ group.listings.length - getVisibleCount(group.place) }} restantes)
-        </button>
-      </div>
-    </div>
+      <button
+        v-if="hiddenCount > 0"
+        type="button"
+        class="w-full cursor-pointer border-b bg-white px-4 py-3 text-center text-sm font-semibold text-accent transition-colors hover:bg-secondary"
+        @click="showMore">
+        Mostrar más resultados en esta zona ({{ hiddenCount }} restantes)
+      </button>
     </div>
   </div>
 </template>
